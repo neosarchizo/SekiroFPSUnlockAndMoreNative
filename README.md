@@ -22,7 +22,7 @@ Automatic controller prompts use the game's own PlayStation or Xbox glyphs. In I
 
 | Page             | Options                                                                                          |
 | ---------------- | ------------------------------------------------------------------------------------------------ |
-| Game Options     | Autoloot, Skip Logos (restart), Skip Press Any Button, Disable Death Penalties, Disable Dragonrot |
+| Game Options     | Autoloot, Skip Logos (restart), Skip Press Any Button, Auto Continue (restart), Disable Death Penalties, Disable Dragonrot |
 | Camera Options   | Disable Camera Reset, Disable Camera Autorotate, Field of View, Hide Lock-on Dot                 |
 | Graphics Options | FPS Limit (unlock), VSync, Aspect Ratio, HUD Layout                                              |
 
@@ -32,8 +32,10 @@ Automatic controller prompts use the game's own PlayStation or Xbox glyphs. In I
 - **Aspect Ratio** letterboxes the picture to 4:3, 16:10, 16:9 or 21:9, or fills the screen.
 - **HUD Layout** fits the HUD to a picture that is not 16:9. **Screen Edges** (default) moves its elements to the edges of the picture: the health, the boss bars and the counters to the sides on wider pictures and to the top and bottom on narrower ones, with the posture bars kept in the centre. **Stretch** stretches the HUD over the whole screen. **16:9** keeps it at 16:9. The vignettes and awareness markers are fixed for wider and narrower pictures, and the black screen, the fades and the black background of the loading screens always cover the whole picture.
 - The game starts with your sound volumes instead of its defaults, which it would otherwise use until the save is loaded (the logos and the title played loud). The volumes are remembered in the INI (`SoundVolume*`) whenever they change; the first start after installing still plays at the defaults.
-- **Quit Game to Desktop** is a third choice in the confirmation of the pause menu's **Quit Game** (Yes, Quit Game to Desktop; B or Esc answers No). It saves like Yes and goes back to the title screen; the mod closes the window (like Alt+F4) as soon as the title screen comes up, once the save is done, so there is no second Quit Game at the title and no wait for the network connection there.
+- **Quit Game to Desktop** appears directly below **Quit Game** in the pause menu's Settings. Selecting it starts the game's save-and-quit sequence. The mod closes the window when the game returns to title.
+- **Skip Logos** (on by default) skips loading and displaying the startup splash movies. The INI key is `EnableIntroSkip`.
 - **Skip Press Any Button** (on by default) goes from the logos to the main menu without waiting for the title screen or a button press, without the Information dialog and without the notice at the start that the game was not closed with Quit Game (e.g. after Alt+F4). It takes effect at once. The INI key is `EnablePressStartSkip`.
+- **Auto Continue** (on by default) selects the game's **Continue** command on the first title menu after launch when the last-played profile is available. With no valid profile, the main menu waits for input. Set `EnableAutoContinue = 0` or turn the option off in Game Options to choose a save manually at the next launch.
 - The frame rate is unlocked up to 300 fps, with the game's speed fixes (running speed, sprint speed) applied. The frame rate is also unlocked on loading screens.
 
 ## Build

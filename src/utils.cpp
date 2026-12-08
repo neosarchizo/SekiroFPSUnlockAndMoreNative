@@ -6,32 +6,37 @@
 #include <psapi.h>
 
 typedef HRESULT(WINAPI *D3DGETBLOBPART)(LPCVOID pSrcData, SIZE_T SrcDataSize, UINT Part, UINT Flags, void **ppPart);
-HMODULE d3dHMOD = nullptr;
-D3DGETBLOBPART fpD3DGetBlobPart = nullptr;
-void SetupD3DCompilerProxy()
+
+static D3DGETBLOBPART GetBlobPartForwarder()
 {
-  char syspath[MAX_PATH];
-  if (GetSystemDirectoryA(syspath, MAX_PATH))
-  {
-    strcat_s(syspath, "\\D3DCompiler_43.dll");
-    if ((d3dHMOD = LoadLibraryA(syspath)))
-    {
-      fpD3DGetBlobPart = (D3DGETBLOBPART)GetProcAddress(d3dHMOD, "D3DGetBlobPart");
-    }
-  }
-}
-extern "C" __declspec(dllexport) HRESULT WINAPI D3DGetBlobPart(LPCVOID pSrcData, SIZE_T SrcDataSize, UINT Part, UINT Flags, void **ppPart)
-{
-  return fpD3DGetBlobPart(pSrcData, SrcDataSize, Part, Flags, ppPart);
+  static const auto function = []() -> D3DGETBLOBPART {
+    wchar_t systemPath[MAX_PATH]{};
+    constexpr wchar_t dll[] = L"\\D3DCompiler_43.dll";
+    UINT length = GetSystemDirectoryW(systemPath, MAX_PATH);
+    if (!length || length + sizeof(dll) / sizeof(*dll) > MAX_PATH)
+      return nullptr;
+    memcpy(systemPath + length, dll, sizeof(dll));
+    HMODULE module = LoadLibraryW(systemPath);
+    return module ? reinterpret_cast<D3DGETBLOBPART>(GetProcAddress(module, "D3DGetBlobPart")) : nullptr;
+  }();
+  return function;
 }
 
-typedef struct
+void SetupD3DCompilerProxy() { GetBlobPartForwarder(); }
+
+extern "C" __declspec(dllexport) HRESULT WINAPI D3DGetBlobPart(LPCVOID pSrcData, SIZE_T SrcDataSize, UINT Part, UINT Flags, void **ppPart)
+{
+  auto forward = GetBlobPartForwarder();
+  return forward ? forward(pSrcData, SrcDataSize, Part, Flags, ppPart) : E_FAIL;
+}
+
+struct Setting
 {
   const char *key;
   const char *value;
   void *var;
   bool isFloat = false;
-} Setting;
+};
 constexpr Setting defaultSettings[] = {
     {"EnableFpsUnlock", "1", &FPSUNLOCK_ENABLED},
     {"FpsLimit", "165", &FPS_LIMIT},
@@ -42,6 +47,7 @@ constexpr Setting defaultSettings[] = {
     {"EnableAutoloot", "1", &AUTOLOOT_ENABLED},
     {"EnableIntroSkip", "1", &INTROSKIP_ENABLED},
     {"EnablePressStartSkip", "1", &PRESSSTART_SKIP_ENABLED},
+    {"EnableAutoContinue", "1", &AUTO_CONTINUE_ENABLED},
     {"EnableBorderlessFullscreen", "1", &BORDERLESS_ENABLED},
     {"EnableWindowedHdr", "1", &WINDOWED_HDR_ENABLED},
     {"AspectRatio", "0", &ASPECT_RATIO_MODE},
@@ -124,7 +130,8 @@ uintptr_t AllocateMemoryNearAddress(uintptr_t target, size_t size, bool executab
 bool CodeReady(LPVOID target, const uint8_t *expected, size_t size)
 {
   MEMORY_BASIC_INFORMATION mbi;
-  return VirtualQuery(target, &mbi, sizeof(mbi)) == sizeof(mbi) &&
+  return VirtualQuery(target, &mbi, sizeof(mbi)) == sizeof(mbi) && mbi.State == MEM_COMMIT && !(mbi.Protect & PAGE_GUARD) &&
+         size <= mbi.RegionSize - (reinterpret_cast<uintptr_t>(target) - reinterpret_cast<uintptr_t>(mbi.BaseAddress)) &&
          (mbi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) &&
          memcmp(target, expected, size) == 0;
 }
@@ -250,18 +257,13 @@ HWND GetGameWindow()
 
 void RefreshIniValues()
 {
-  // Generate INI if not present
-  if (!ini.read(config))
-    ini.generate(config);
-
-  // Write missing settings if INI is present
-  // Retrieve setting values
+  bool changed = !ini.read(config);
   for (const Setting &setting : defaultSettings)
   {
     if (!config["Settings"].has(setting.key))
     {
       config["Settings"][setting.key] = setting.value;
-      ini.write(config);
+      changed = true;
     }
 
     if (setting.isFloat)
@@ -269,7 +271,8 @@ void RefreshIniValues()
     else
       *(int *)setting.var = GetIniValue<int>(setting.key);
   }
-
+  if (changed)
+    ini.write(config);
 }
 
 void LogMessage(LogLevel level, bool showMessage, const char *err, ...)

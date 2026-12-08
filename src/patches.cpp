@@ -94,16 +94,6 @@ void ApplyAutolootPatch()
   WriteProtectedMemory(GetAbsoluteAddress(autoloot_offset), AUTOLOOT_ENABLED ? patchEnable : patchDisable, sizeof(uint8_t) * 2, "Patch autoloot");
 }
 
-void ApplyIntroPatch()
-{
-  if (!INTROSKIP_ENABLED && !INITIALIZED)
-    return;
-
-  constexpr uint8_t patchEnable[1] = {0x75};
-
-  WriteProtectedMemory(GetAbsoluteAddress(introskip_offset), patchEnable, sizeof(char), "Patch logos skip");
-}
-
 // Title screen: the press check is always true, the fade-in is not waited for and the title information dialog is never shown, so
 // the game goes from the logos straight to the menu. "jz rel32" (0F 84) becomes "nop; jmp rel32" (90 E9) with the same target.
 void ApplyPressStartPatch()
@@ -113,13 +103,32 @@ void ApplyPressStartPatch()
 
   constexpr uint8_t press[2][3] = {{0x32, 0xC0, 0xC3}, {0xB0, 0x01, 0xC3}}; // xor al,al; ret / mov al,1; ret
   constexpr uint8_t jump[2][2] = {{0x0F, 0x84}, {0x90, 0xE9}};
+  constexpr uint8_t shortJump[2] = {0x74, 0xEB}; // jz rel8 / jmp rel8
   bool on = PRESSSTART_SKIP_ENABLED;
-
-  WriteProtectedMemory(GetAbsoluteAddress(pressstart_offset), press[on], sizeof(press[on]), "Patch press any button skip");
-  for (uintptr_t offset : {pressstart_fadein_offset, titleinfo_offset1, titleinfo_offset2})
-    WriteProtectedMemory(GetAbsoluteAddress(offset), jump[on], sizeof(jump[on]), "Patch title screen skip");
-  const uint8_t shortJump[2] = {0x74, 0xEB}; // jz rel8 / jmp rel8
-  WriteProtectedMemory(GetAbsoluteAddress(titleinfo_offset3), &shortJump[on], 1, "Patch title information skip");
+  struct TitlePatch
+  {
+    uintptr_t address;
+    const uint8_t *before, *after;
+    size_t size;
+    const char *label;
+  };
+  const TitlePatch patches[] = {
+      {GetAbsoluteAddress(pressstart_fadein_offset), jump[!on], jump[on], sizeof(jump[on]), "Patch title fade"},
+      {GetAbsoluteAddress(titleinfo_offset1), jump[!on], jump[on], sizeof(jump[on]), "Patch title information skip"},
+      {GetAbsoluteAddress(titleinfo_offset2), jump[!on], jump[on], sizeof(jump[on]), "Patch title information skip"},
+      {GetAbsoluteAddress(titleinfo_offset3), &shortJump[!on], &shortJump[on], 1, "Patch title information skip"},
+      {GetAbsoluteAddress(pressstart_offset), press[!on], press[on], sizeof(press[on]), "Patch press any button skip"},
+  };
+  for (const TitlePatch &patch : patches)
+  {
+    auto target = reinterpret_cast<LPVOID>(patch.address);
+    if (!CodeReady(target, patch.before, patch.size) && !CodeReady(target, patch.after, patch.size))
+      return LogMessage(LogLevel::Error, false, "%s: unexpected game code", patch.label);
+  }
+  for (const TitlePatch &patch : patches)
+    if (!CodeReady(reinterpret_cast<LPVOID>(patch.address), patch.after, patch.size) &&
+        !WriteProtectedMemory(patch.address, patch.after, patch.size, patch.label))
+      return;
 }
 
 // Borderless windowed: the window always covers the screen while the game keeps rendering at the selected

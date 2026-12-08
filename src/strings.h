@@ -93,9 +93,12 @@ inline const Text DragonrotHelp = {L"Dragonrot no longer spreads to NPCs.",
                                    L"龍咳不再傳染給NPC。",
                                    L"โรคมังกรจะไม่แพร่ไปยัง NPC อีก"};
 
+inline const Text AutoContinue = {L"Auto Continue (restart)", L"", L"", L"", L"", L"", L"", L"", L"", L"자동 이어하기 (재시작)"};
+inline const Text AutoContinueHelp = {L"On launch, Continue loads the last-played save when one is available.",
+                                      L"", L"", L"", L"", L"", L"", L"", L"", L"게임을 시작할 때 마지막으로 플레이한 저장 데이터가 있으면 이어서 진행합니다."};
 inline const Text QuitToDesktop = {L"Quit Game to Desktop", L"Quitter vers le bureau", L"Esci al desktop", L"Zum Desktop beenden",
                                    L"Salir al escritorio", L"Sair para a área de trabalho", L"Wyjdź na pulpit", L"Выход на рабочий стол",
-                                   L"デスクトップに終了", L"바탕화면으로 종료", L"退出到桌面", L"退出至桌面", L"ออกเกมไปที่เดสก์ท็อป"};
+                                   L"デスクトップに終了", L"바탕화면으로 나가기", L"退出到桌面", L"退出至桌面", L"ออกเกมไปที่เดสก์ท็อป"};
 inline const Text CamReset = {L"Disable Camera Reset", L"Désactiver la réinitialisation de la caméra", L"Disattiva reimpostazione telecamera",
                               L"Kamera-Zurücksetzen deaktivieren", L"Desactivar reinicio de cámara", L"Desativar redefinição da câmera", L"Wyłącz resetowanie kamery",
                               L"Отключить сброс камеры", L"カメラリセットを無効化", L"카메라 초기화 끄기", L"禁用镜头重置", L"停用鏡頭重置", L"ปิดการรีเซ็ตกล้อง"};

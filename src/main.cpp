@@ -7,6 +7,7 @@
 #include "patches.h"
 #include "quit.h"
 #include "sound.h"
+#include "startup.h"
 #include "utils.h"
 
 #include <cstring>
@@ -114,6 +115,7 @@ static bool GameReady()
 
 DWORD WINAPI InitThread(LPVOID lpParam)
 {
+  const ULONGLONG initStarted = GetTickCount64();
   SetupD3DCompilerProxy();
 
   remove("SekiroFPSUnlockAndMoreNative.log");
@@ -127,26 +129,32 @@ DWORD WINAPI InitThread(LPVOID lpParam)
   InstallSoundFix();
   // The swap chain is created while the game starts up
   InstallWindowedHdr();
+  // The sound hook waits for the Steam stub to unpack the game code.
+  InstallLogoSkip();
+  InstallStartupNoticeHook();
+  InstallAutoContinue();
+  ApplyPressStartPatch();
   // Steam has unpacked the game code by this point and the menu atlases are still unloaded.
   InstallControllerPrompts();
 
-  // Nothing is hooked or patched before the game finished starting up
-  while (!(GAME_WINDOW = GetGameWindow()))
-    Sleep(100);
-  for (int waited = 0; !GameReady(); waited += 100)
+  // The remaining hooks need the window and its first render output.
+  const ULONGLONG windowWaitStarted = GetTickCount64();
+  for (;;)
   {
-    if (waited >= 120000)
-      return LogMessage(LogLevel::Error, false, "Game did not finish starting up, nothing was patched"), false;
-    Sleep(100);
+    if (!GAME_WINDOW)
+      GAME_WINDOW = GetGameWindow();
+    if (GAME_WINDOW && GameReady())
+      break;
+    if (GetTickCount64() - windowWaitStarted >= 120000)
+      return LogMessage(LogLevel::Error, false, "Game did not initialize its window and render output"), false;
+    Sleep(16);
   }
-  Sleep(1000);
+  LogMessage(LogLevel::Info, false, "Game window and render output ready %llu ms after mod initialization began.", GetTickCount64() - initStarted);
 
   InstallWindowHooks();
   ApplyFullscreenHZPatch();
   is_game_in_loading_addr = GetAbsoluteAddress(is_game_in_loading_offset);
   ApplyBorderlessPatch();
-  ApplyIntroPatch();
-  ApplyPressStartPatch();
   ApplyCamResetPatch();
   ApplyCamAutorotatePatch();
   ApplyDeathPenaltiesPatch();
